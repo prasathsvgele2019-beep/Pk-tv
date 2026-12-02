@@ -18,6 +18,7 @@ data class PlayerUserSettings(
     val subtitlesEnabled: Boolean = true,
     val autoPlayNext: Boolean = true,
     val wifiOnlyDownloads: Boolean = false,
+    val notificationsEnabled: Boolean = true,
 )
 
 class PlaybackPreferences(private val context: Context) {
@@ -27,6 +28,7 @@ class PlaybackPreferences(private val context: Context) {
         val SUBTITLES_ENABLED = booleanPreferencesKey("subtitles_enabled")
         val AUTO_PLAY_NEXT = booleanPreferencesKey("auto_play_next")
         val WIFI_ONLY_DOWNLOADS = booleanPreferencesKey("wifi_only_downloads")
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
     }
 
     val settingsFlow: Flow<PlayerUserSettings> = context.pkTvDataStore.data.map { prefs ->
@@ -38,6 +40,7 @@ class PlaybackPreferences(private val context: Context) {
             subtitlesEnabled = prefs[Keys.SUBTITLES_ENABLED] ?: true,
             autoPlayNext = prefs[Keys.AUTO_PLAY_NEXT] ?: true,
             wifiOnlyDownloads = prefs[Keys.WIFI_ONLY_DOWNLOADS] ?: false,
+            notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
         )
     }
 
@@ -59,5 +62,9 @@ class PlaybackPreferences(private val context: Context) {
 
     suspend fun setWifiOnlyDownloads(wifiOnly: Boolean) {
         context.pkTvDataStore.edit { it[Keys.WIFI_ONLY_DOWNLOADS] = wifiOnly }
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        context.pkTvDataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
     }
 }

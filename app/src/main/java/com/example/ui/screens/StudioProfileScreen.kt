@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
@@ -32,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,10 +64,12 @@ fun StudioProfileScreen(
     userEmail: String,
     userName: String,
     isAdmin: Boolean,
+    notificationsEnabled: Boolean,
     monetizationConfig: MonetizationConfig,
     creatorEarnings: List<CreatorEarning>,
     favoritesCount: Int,
     historyCount: Int,
+    onToggleNotifications: (Boolean) -> Unit,
     onSelectSubscription: (SubscriptionTier) -> Unit,
     onWatchRewardedAd: () -> Unit,
     onOpenAdminDashboard: () -> Unit,
@@ -137,7 +141,7 @@ fun StudioProfileScreen(
                         if (isAdmin) {
                             Surface(color = ElectricCyan.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
                                 Text(
-                                    text = "ADMIN",
+                                    text = "OWNER / ADMIN",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ElectricCyan,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -149,7 +153,7 @@ fun StudioProfileScreen(
             }
         }
 
-        // Quick Stats & Rewarded Ad
+        // Quick Stats
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -158,6 +162,37 @@ fun StudioProfileScreen(
                 MetricBox("My List", "$favoritesCount", ElectricCyan, Modifier.weight(1f))
                 MetricBox("Watched", "$historyCount", TextPrimary, Modifier.weight(1f))
                 MetricBox("PK Points", "$rewardPoints", AmberGold, Modifier.weight(1f))
+            }
+        }
+
+        // Notifications Toggle
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ObsidianSurface)
+                    .border(1.dp, ObsidianCardBorder, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.Notifications, null, tint = ElectricCyan)
+                    Column {
+                        Text("Premiere & Live Alerts", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text("Receive new episode, live match & download updates", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    }
+                }
+                Switch(
+                    checked = notificationsEnabled,
+                    onCheckedChange = onToggleNotifications,
+                    modifier = Modifier.testTag("notifications_toggle_switch"),
+                )
             }
         }
 
@@ -194,7 +229,7 @@ fun StudioProfileScreen(
             }
         }
 
-        // Admin Dashboard Entry (Secured)
+        // Admin & Owner Upload Dashboard Entry (Secured)
         if (isAdmin) {
             item {
                 Button(
@@ -208,7 +243,7 @@ fun StudioProfileScreen(
                 ) {
                     Icon(Icons.Filled.AdminPanelSettings, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Open Admin Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Owner Upload & Admin Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -231,12 +266,12 @@ fun StudioProfileScreen(
                     Triple(
                         SubscriptionTier.PLUS,
                         "$%.2f / mo".format(monetizationConfig.plusMonthlyPriceUsd),
-                        "Ad-free 1080p streaming + Offline Downloads",
+                        "Ad-free 1080p Full HD streaming + Offline Downloads",
                     ),
                     Triple(
                         SubscriptionTier.VIP,
                         "$%.2f / mo".format(monetizationConfig.vipMonthlyPriceUsd),
-                        "4K HDR, VIP Exclusives & Early Premieres",
+                        "4K UHD HDR, TV Casting, VIP Exclusives & Early Premieres",
                     ),
                 )
                 plans.forEach { (tier, price, perk) ->
@@ -268,6 +303,28 @@ fun StudioProfileScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Transparent Revenue-Sharing Model Info
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ObsidianSurface)
+                    .border(1.dp, ObsidianCardBorder, RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Monetization & Revenue-Sharing Model", style = MaterialTheme.typography.titleMedium, color = ElectricCyan)
+                Text(
+                    text = "• Active Creator Split: ${monetizationConfig.creatorRevenueSharePct}% Creator / ${100 - monetizationConfig.creatorRevenueSharePct}% Platform.\n" +
+                        "• Revenue Streams: AdMob (Banner, Interstitial, Rewarded), PK Plus / VIP Subscriptions, and Partner Sponsorships.\n" +
+                        "• Note: Ledger amounts reflect recorded analytics/test data; live earnings depend on verified ad impressions, Play Billing subscriptions, and licensing terms—never guaranteed.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
             }
         }
 

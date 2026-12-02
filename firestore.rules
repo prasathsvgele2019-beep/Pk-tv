@@ -55,9 +55,11 @@ service cloud.firestore {
         data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
         data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
         data.releaseYear is int && data.releaseYear >= 1920 && data.releaseYear <= 2035 &&
+        (!('releaseDate' in data) || (data.releaseDate is string && data.releaseDate.size() <= 32)) &&
         (data.rating is float || data.rating is int) && data.rating >= 0.0 && data.rating <= 10.0 &&
         data.popularityScore is int && data.popularityScore >= 0 &&
         data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 1000 &&
+        (!('maxResolution' in data) || (data.maxResolution is string && data.maxResolution.size() <= 24)) &&
         data.posterKey is string && data.posterKey.size() <= 500 &&
         data.backdropKey is string && data.backdropKey.size() <= 500 &&
         data.trailerUrl is string && data.trailerUrl.size() <= 1000 &&
@@ -67,6 +69,14 @@ service cloud.firestore {
         data.published is bool &&
         data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
         data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80 &&
+        (!('owners' in data) || (data.owners is string && data.owners.size() <= 120)) &&
+        (!('productionCompany' in data) || (data.productionCompany is string && data.productionCompany.size() <= 120)) &&
+        (!('director' in data) || (data.director is string && data.director.size() <= 120)) &&
+        (!('actors' in data) || (data.actors is list && data.actors.size() <= 12)) &&
+        (!('distributor' in data) || (data.distributor is string && data.distributor.size() <= 120)) &&
+        (!('copyrightInfo' in data) || (data.copyrightInfo is string && data.copyrightInfo.size() <= 240)) &&
+        (!('licensingDetails' in data) || (data.licensingDetails is string && data.licensingDetails.size() <= 300)) &&
+        (!('regionAvailability' in data) || (data.regionAvailability is string && data.regionAvailability.size() <= 120)) &&
         data.viewCount is int && data.viewCount >= 0 &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
@@ -87,11 +97,15 @@ service cloud.firestore {
     function isValidLiveChannel(data) {
       return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
         data.category in ['ENTERTAINMENT', 'SPORTS', 'MOVIES', 'NEWS', 'MUSIC', 'KIDS'] &&
+        (!('language' in data) || (data.language is string && data.language.size() <= 40)) &&
+        (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
         data.channelNumber is int && data.channelNumber >= 1 && data.channelNumber <= 9999 &&
         data.logoKey is string && data.logoKey.size() <= 500 &&
         data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 1000 &&
         data.currentProgram is string && data.currentProgram.size() <= 120 &&
         data.nextProgram is string && data.nextProgram.size() <= 120 &&
+        (!('programDescription' in data) || (data.programDescription is string && data.programDescription.size() <= 300)) &&
+        (!('popularityScore' in data) || (data.popularityScore is int && data.popularityScore >= 0)) &&
         data.active is bool &&
         data.viewerCount is int && data.viewerCount >= 0 &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
@@ -130,6 +144,8 @@ service cloud.firestore {
         data.positionMs is int && data.positionMs >= 0 &&
         data.durationMs is int && data.durationMs >= 0 &&
         (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128)) &&
+        (!('episodeTitle' in data) || (data.episodeTitle is string && data.episodeTitle.size() <= 160)) &&
+        (!('deviceName' in data) || (data.deviceName is string && data.deviceName.size() <= 80)) &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -137,7 +153,7 @@ service cloud.firestore {
     function isValidDownloadRecord(data) {
       return data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 128 &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
-        data.qualityLabel in ['144p', '240p', '360p', '480p', '720p', '1080p', 'Auto'] &&
+        data.qualityLabel in ['144p', '240p', '360p', '480p', '720p', '1080p', '4K (2160p)', 'Auto'] &&
         data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 1000 &&
         data.posterKey is string && data.posterKey.size() <= 500 &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
@@ -155,6 +171,9 @@ service cloud.firestore {
         (data.plusMonthlyPriceUsd is float || data.plusMonthlyPriceUsd is int) && data.plusMonthlyPriceUsd >= 0.99 &&
         (data.vipMonthlyPriceUsd is float || data.vipMonthlyPriceUsd is int) && data.vipMonthlyPriceUsd >= 1.99 &&
         data.creatorRevenueSharePct is int && data.creatorRevenueSharePct >= 0 && data.creatorRevenueSharePct <= 95 &&
+        (!('sponsorshipEnabled' in data) || data.sponsorshipEnabled is bool) &&
+        (!('sponsorshipPartner' in data) || (data.sponsorshipPartner is string && data.sponsorshipPartner.size() <= 100)) &&
+        (!('sponsorshipTagline' in data) || (data.sponsorshipTagline is string && data.sponsorshipTagline.size() <= 220)) &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
@@ -187,9 +206,11 @@ service cloud.firestore {
         ]) &&
         incoming().keys().hasOnly([
           'title', 'mediaType', 'synopsis', 'genres', 'category', 'language',
-          'releaseYear', 'rating', 'popularityScore', 'durationMinutes',
-          'posterKey', 'backdropKey', 'trailerUrl', 'streamUrl',
+          'releaseYear', 'releaseDate', 'rating', 'popularityScore', 'durationMinutes',
+          'maxResolution', 'posterKey', 'backdropKey', 'trailerUrl', 'streamUrl',
           'downloadable', 'premiumOnly', 'published', 'creatorId', 'creatorName',
+          'owners', 'productionCompany', 'director', 'actors', 'distributor',
+          'copyrightInfo', 'licensingDetails', 'regionAvailability',
           'viewCount', 'createdAt', 'updatedAt'
         ]) &&
         isValidCatalogItem(incoming()) &&
@@ -204,8 +225,11 @@ service cloud.firestore {
           (isApprovedCreator() && existing().creatorId == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'mediaType', 'synopsis', 'genres', 'category', 'language',
-              'releaseYear', 'rating', 'durationMinutes', 'posterKey', 'backdropKey',
-              'trailerUrl', 'streamUrl', 'downloadable', 'published', 'updatedAt'
+              'releaseYear', 'releaseDate', 'rating', 'durationMinutes', 'maxResolution',
+              'posterKey', 'backdropKey', 'trailerUrl', 'streamUrl', 'downloadable',
+              'owners', 'productionCompany', 'director', 'actors', 'distributor',
+              'copyrightInfo', 'licensingDetails', 'regionAvailability',
+              'published', 'updatedAt'
             ])) ||
           (incoming().diff(existing()).affectedKeys().hasOnly(['viewCount', 'popularityScore', 'updatedAt']) &&
             incoming().viewCount == existing().viewCount + 1)
@@ -240,7 +264,7 @@ service cloud.firestore {
 
       allow create: if isSignedIn() && isValidId(channelId) &&
         incoming().keys().hasAll(['name', 'category', 'channelNumber', 'logoKey', 'streamUrl', 'currentProgram', 'nextProgram', 'active', 'viewerCount', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['name', 'category', 'channelNumber', 'logoKey', 'streamUrl', 'currentProgram', 'nextProgram', 'active', 'viewerCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'category', 'language', 'country', 'channelNumber', 'logoKey', 'streamUrl', 'currentProgram', 'nextProgram', 'programDescription', 'popularityScore', 'active', 'viewerCount', 'createdAt', 'updatedAt']) &&
         isValidLiveChannel(incoming()) &&
         isAdmin();
 
@@ -248,7 +272,7 @@ service cloud.firestore {
         isValidLiveChannel(incoming()) &&
         incoming().createdAt == existing().createdAt &&
         isAdmin() &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'channelNumber', 'logoKey', 'streamUrl', 'currentProgram', 'nextProgram', 'active', 'viewerCount', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'language', 'country', 'channelNumber', 'logoKey', 'streamUrl', 'currentProgram', 'nextProgram', 'programDescription', 'popularityScore', 'active', 'viewerCount', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(channelId) && isAdmin();
     }
@@ -322,13 +346,13 @@ service cloud.firestore {
         allow create: if isOwner(userId) && isValidId(mediaId) &&
           incoming().mediaId == mediaId &&
           incoming().keys().hasAll(['mediaId', 'title', 'posterKey', 'mediaType', 'positionMs', 'durationMs', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['mediaId', 'title', 'posterKey', 'mediaType', 'positionMs', 'durationMs', 'episodeId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['mediaId', 'title', 'posterKey', 'mediaType', 'positionMs', 'durationMs', 'episodeId', 'episodeTitle', 'deviceName', 'createdAt', 'updatedAt']) &&
           isValidWatchHistory(incoming());
         allow update: if isOwner(userId) && isValidId(mediaId) &&
           isValidWatchHistory(incoming()) &&
           incoming().mediaId == existing().mediaId &&
           incoming().createdAt == existing().createdAt &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'posterKey', 'mediaType', 'positionMs', 'durationMs', 'episodeId', 'updatedAt']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'posterKey', 'mediaType', 'positionMs', 'durationMs', 'episodeId', 'episodeTitle', 'deviceName', 'updatedAt']);
         allow delete: if isOwner(userId) && isValidId(mediaId);
       }
 
@@ -364,7 +388,8 @@ service cloud.firestore {
           'bannerAdsEnabled', 'interstitialAdsEnabled', 'rewardedAdsEnabled',
           'bannerAdUnitId', 'interstitialAdUnitId', 'rewardedAdUnitId',
           'interstitialFrequencyViews', 'plusMonthlyPriceUsd', 'vipMonthlyPriceUsd',
-          'creatorRevenueSharePct', 'updatedAt'
+          'creatorRevenueSharePct', 'sponsorshipEnabled', 'sponsorshipPartner',
+          'sponsorshipTagline', 'updatedAt'
         ]) &&
         isValidMonetizationConfig(incoming());
       allow update: if isAdmin() && configId == 'global' &&
@@ -373,7 +398,8 @@ service cloud.firestore {
           'bannerAdsEnabled', 'interstitialAdsEnabled', 'rewardedAdsEnabled',
           'bannerAdUnitId', 'interstitialAdUnitId', 'rewardedAdUnitId',
           'interstitialFrequencyViews', 'plusMonthlyPriceUsd', 'vipMonthlyPriceUsd',
-          'creatorRevenueSharePct', 'updatedAt'
+          'creatorRevenueSharePct', 'sponsorshipEnabled', 'sponsorshipPartner',
+          'sponsorshipTagline', 'updatedAt'
         ]);
       allow delete: if false;
     }

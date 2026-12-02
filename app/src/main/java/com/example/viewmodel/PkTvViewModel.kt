@@ -11,7 +11,9 @@ import com.example.data.PlaybackPreferences
 import com.example.data.PlayerUserSettings
 import com.example.data.SampleCatalogSeed
 import com.example.media.DownloadEngine
+import com.example.media.DownloadStatus
 import com.example.media.OfflineDownloadItem
+import com.example.model.AppNotificationItem
 import com.example.model.CatalogItem
 import com.example.model.CreatorEarning
 import com.example.model.Episode
@@ -54,6 +56,19 @@ data class DiscoverFilter(
     val sort: DiscoverSort = DiscoverSort.POPULARITY,
 )
 
+enum class LiveSort(val label: String) {
+    POPULARITY("Most Popular"),
+    VIEWERS("Live Viewers"),
+    CHANNEL_NUMBER("Channel #"),
+}
+
+data class LiveFilter(
+    val category: String = "ALL",
+    val language: String = "All",
+    val country: String = "All",
+    val sort: LiveSort = LiveSort.POPULARITY,
+)
+
 class PkTvViewModel(
     private val repository: PkTvRepository,
     private val preferences: PlaybackPreferences,
@@ -68,8 +83,10 @@ class PkTvViewModel(
     private val _discoverFilter = MutableStateFlow(DiscoverFilter())
     val discoverFilter: StateFlow<DiscoverFilter> = _discoverFilter.asStateFlow()
 
-    private val _selectedLiveCategory = MutableStateFlow("ALL")
-    val selectedLiveCategory: StateFlow<String> = _selectedLiveCategory.asStateFlow()
+    private val _liveFilter = MutableStateFlow(LiveFilter())
+    val liveFilter: StateFlow<LiveFilter> = _liveFilter.asStateFlow()
+
+    private val _notificationsSeen = MutableStateFlow(false)
 
     private var viewsSinceInterstitial = 0
 
@@ -211,6 +228,8 @@ class PkTvViewModel(
             val matchesQuery = filter.query.isBlank() ||
                 item.title.contains(filter.query, ignoreCase = true) ||
                 item.synopsis.contains(filter.query, ignoreCase = true) ||
+                item.director.contains(filter.query, ignoreCase = true) ||
+                item.actors.any { it.contains(filter.query, ignoreCase = true) } ||
                 item.genres.any { it.contains(filter.query, ignoreCase = true) }
             val matchesType = filter.mediaType == "ALL" || item.mediaType == filter.mediaType
             val matchesGenre = filter.genre == "All" || item.genres.any { it.equals(filter.genre, ignoreCase = true) }
@@ -225,6 +244,83 @@ class PkTvViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val recommendedItems: StateFlow<List<CatalogItem>> = combine(
+        catalogState,
+        favorites,
+        watchHistory,
+    ) { state, favs, history ->
+        val items = (state as? UiState.Success)?.data ?: emptyList()
+        if (items.isEmpty()) return@combine emptyList()
+        val watchedIds = history.map { it.mediaId }.toSet()
+        val favIds = favs.map { it.mediaId }.toSet()
+        val preferredGenres = items
+            .filter { it.id in watchedIds || it.id in favIds }
+            .flatMap { it.genres }
+            .groupingBy { it }
+            .eachCount()
+        val preferredLanguages = items
+            .filter { it.id in watchedIds || it.id in favIds }
+            .map { it.language }
+            .toSet()
+
+        items.sortedByDescending { item ->
+            val genreAffinity = item.genres.sumOf { preferredGenres[it] ?: 0 } * 150.0
+            val langBonus = if (item.language in preferredLanguages) 80.0 else 0.0
+            val noveltyBonus = if (item.id !in watchedIds) 40.0 else 0.0
+            (item.rating * 35.0) + (item.popularityScore * 0.15) + genreAffinity + langBonus + noveltyBonus
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val notifications: StateFlow<List<AppNotificationItem>> = combine(
+        catalogState,
+        liveChannelsState,
+        offlineDownloads,
+        playerSettings,
+    ) { catState, liveState, downloads, settings ->
+        if (!settings.notificationsEnabled) return@combine emptyList()
+        val list = mutableListOf<AppNotificationItem>()
+        val catalog = (catState as? UiState.Success)?.data ?: emptyList()
+        val channels = (liveState as? UiState.Success)?.data ?: emptyList()
+
+        catalog.sortedByDescending { it.releaseYear }.take(2).forEach { title ->
+            list.add(
+                AppNotificationItem(
+                    id = "rel_${title.id}",
+                    title = "New Release: ${title.title}",
+                    message = "${title.maxResolution} • ${title.language} • Streaming now on PK TV",
+                    badge = "PREMIERE",
+                    targetMediaId = title.id,
+                )
+            )
+        }
+        channels.maxByOrNull { it.viewerCount }?.let { topCh ->
+            list.add(
+                AppNotificationItem(
+                    id = "live_${topCh.id}",
+                    title = "Trending Live: ${topCh.name}",
+                    message = "${topCh.currentProgram} (${topCh.viewerCount} viewers)",
+                    badge = "LIVE NOW",
+                )
+            )
+        }
+        downloads.filter { it.status == DownloadStatus.COMPLETED }.take(2).forEach { dl ->
+            list.add(
+                AppNotificationItem(
+                    id = "dl_${dl.mediaId}",
+                    title = "Offline Ready: ${dl.title}",
+                    message = "Saved in ${dl.qualityLabel} for offline playback.",
+                    badge = "OFFLINE",
+                    targetMediaId = dl.mediaId,
+                )
+            )
+        }
+        list
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val unreadNotificationsCount: StateFlow<Int> = combine(notifications, _notificationsSeen) { items, seen ->
+        if (seen) 0 else items.size
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
+
     fun observeEpisodesFor(mediaId: String): Flow<List<Episode>> =
         repository.observeEpisodes(mediaId)
             .map { eps -> eps.ifEmpty { SampleCatalogSeed.episodesFor(mediaId) } }
@@ -237,8 +333,12 @@ class PkTvViewModel(
         _discoverFilter.value = transform(_discoverFilter.value)
     }
 
-    fun setLiveCategory(category: String) {
-        _selectedLiveCategory.value = category
+    fun updateLiveFilter(transform: (LiveFilter) -> LiveFilter) {
+        _liveFilter.value = transform(_liveFilter.value)
+    }
+
+    fun markNotificationsSeen() {
+        _notificationsSeen.value = true
     }
 
     fun clearStatusBanner() {
@@ -266,6 +366,7 @@ class PkTvViewModel(
         positionMs: Long,
         durationMs: Long,
         episodeId: String = "",
+        episodeTitle: String = "",
     ) {
         viewModelScope.launch {
             repository.recordWatchProgress(
@@ -277,6 +378,7 @@ class PkTvViewModel(
                 positionMs = positionMs,
                 durationMs = durationMs,
                 episodeId = episodeId,
+                episodeTitle = episodeTitle,
             )
         }
     }
@@ -336,6 +438,10 @@ class PkTvViewModel(
 
     fun setWifiOnlyDownloads(wifiOnly: Boolean) {
         viewModelScope.launch { preferences.setWifiOnlyDownloads(wifiOnly) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setNotificationsEnabled(enabled) }
     }
 
     fun maybeShowInterstitialBeforePlay(activity: Activity?, onReadyToPlay: () -> Unit) {
@@ -431,7 +537,7 @@ class PkTvViewModel(
     fun saveMonetizationConfig(config: MonetizationConfig) {
         viewModelScope.launch {
             repository.saveMonetizationConfig(config)
-                .onSuccess { _statusBanner.value = "AdMob & monetization settings saved" }
+                .onSuccess { _statusBanner.value = "AdMob, sponsorship & monetization settings saved" }
                 .onFailure { _statusBanner.value = "Config update failed: ${it.localizedMessage}" }
         }
     }

@@ -12,9 +12,11 @@
         "category": { "type": "string" },
         "language": { "type": "string" },
         "releaseYear": { "type": "integer" },
+        "releaseDate": { "type": "string" },
         "rating": { "type": "number" },
         "popularityScore": { "type": "integer" },
         "durationMinutes": { "type": "integer" },
+        "maxResolution": { "type": "string" },
         "posterKey": { "type": "string" },
         "backdropKey": { "type": "string" },
         "trailerUrl": { "type": "string" },
@@ -24,6 +26,14 @@
         "published": { "type": "boolean" },
         "creatorId": { "type": "string" },
         "creatorName": { "type": "string" },
+        "owners": { "type": "string" },
+        "productionCompany": { "type": "string" },
+        "director": { "type": "string" },
+        "actors": { "type": "array" },
+        "distributor": { "type": "string" },
+        "copyrightInfo": { "type": "string" },
+        "licensingDetails": { "type": "string" },
+        "regionAvailability": { "type": "string" },
         "viewCount": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
@@ -58,16 +68,20 @@
     },
     "LiveChannel": {
       "title": "LiveChannel",
-      "description": "Authorized live television channel with category and current program info.",
+      "description": "Authorized live television channel with category, language, country, popularity, and program guide.",
       "type": "object",
       "properties": {
         "name": { "type": "string" },
         "category": { "type": "string", "enum": ["ENTERTAINMENT", "SPORTS", "MOVIES", "NEWS", "MUSIC", "KIDS"] },
+        "language": { "type": "string" },
+        "country": { "type": "string" },
         "channelNumber": { "type": "integer" },
         "logoKey": { "type": "string" },
         "streamUrl": { "type": "string" },
         "currentProgram": { "type": "string" },
         "nextProgram": { "type": "string" },
+        "programDescription": { "type": "string" },
+        "popularityScore": { "type": "integer" },
         "active": { "type": "boolean" },
         "viewerCount": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -118,7 +132,7 @@
     },
     "WatchHistoryItem": {
       "title": "WatchHistoryItem",
-      "description": "Playback progress and recently watched item for a user.",
+      "description": "Cross-device playback progress and recently watched item for a user.",
       "type": "object",
       "properties": {
         "mediaId": { "type": "string" },
@@ -128,6 +142,8 @@
         "positionMs": { "type": "integer" },
         "durationMs": { "type": "integer" },
         "episodeId": { "type": "string" },
+        "episodeTitle": { "type": "string" },
+        "deviceName": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -140,7 +156,7 @@
       "properties": {
         "mediaId": { "type": "string" },
         "title": { "type": "string" },
-        "qualityLabel": { "type": "string", "enum": ["144p", "240p", "360p", "480p", "720p", "1080p", "Auto"] },
+        "qualityLabel": { "type": "string", "enum": ["144p", "240p", "360p", "480p", "720p", "1080p", "4K (2160p)", "Auto"] },
         "streamUrl": { "type": "string" },
         "posterKey": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -150,7 +166,7 @@
     },
     "MonetizationConfig": {
       "title": "MonetizationConfig",
-      "description": "Global AdMob and subscription pricing controls managed by administrators.",
+      "description": "Global AdMob, sponsorship, and subscription pricing controls managed by administrators.",
       "type": "object",
       "properties": {
         "bannerAdsEnabled": { "type": "boolean" },
@@ -163,6 +179,9 @@
         "plusMonthlyPriceUsd": { "type": "number" },
         "vipMonthlyPriceUsd": { "type": "number" },
         "creatorRevenueSharePct": { "type": "integer" },
+        "sponsorshipEnabled": { "type": "boolean" },
+        "sponsorshipPartner": { "type": "string" },
+        "sponsorshipTagline": { "type": "string" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

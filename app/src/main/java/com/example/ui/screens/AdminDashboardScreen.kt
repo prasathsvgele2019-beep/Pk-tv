@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,14 +18,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -30,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
@@ -60,6 +68,7 @@ import com.example.model.MonetizationConfig
 import com.example.model.SubscriptionTier
 import com.example.model.UserProfile
 import com.example.model.UserRole
+import com.example.ui.components.PkArtworkImage
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.ElectricCyan
@@ -99,9 +108,9 @@ fun AdminDashboardScreen(
         ) {
             Icon(Icons.Filled.Security, null, tint = CrimsonPrimary, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(12.dp))
-            Text("Administrator Access Required", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+            Text("Owner / Administrator Access Required", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
             Text(
-                text = "Only verified administrators can manage catalog, live channels, users, and monetization settings.",
+                text = "Only verified platform owners & administrators can upload assets, manage live channels, users, and monetization settings.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
             )
@@ -115,7 +124,7 @@ fun AdminDashboardScreen(
     var editingCatalog by remember { mutableStateOf<Pair<CatalogItem, Boolean>?>(null) }
     var editingChannel by remember { mutableStateOf<Pair<LiveChannel, Boolean>?>(null) }
 
-    val tabs = listOf("Catalog", "Live TV", "Users", "Monetization")
+    val tabs = listOf("Upload & Catalog", "Live TV", "Users", "Monetization")
 
     Column(
         modifier = Modifier
@@ -134,8 +143,8 @@ fun AdminDashboardScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
                 }
                 Column {
-                    Text("Admin Dashboard", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                    Text("PK TV Control Center", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
+                    Text("Owner Studio & Admin", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                    Text("PK TV Asset Upload & Control Center", style = MaterialTheme.typography.labelSmall, color = ElectricCyan)
                 }
             }
             Button(
@@ -171,7 +180,7 @@ fun AdminDashboardScreen(
         }
 
         when (selectedTab) {
-            // 1. Catalog CRUD
+            // 1. Owner Asset Upload & Catalog CRUD
             0 -> {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
@@ -189,12 +198,22 @@ fun AdminDashboardScreen(
                                     category = "Trending",
                                     language = "English",
                                     releaseYear = 2026L,
+                                    releaseDate = "2026-05-01",
                                     rating = 8.5,
                                     durationMinutes = 110L,
+                                    maxResolution = "4K UHD",
                                     posterKey = "img_poster_cyber",
                                     backdropKey = "img_hero_nebula",
                                     streamUrl = SampleCatalogSeed.HLS_MUX_BBB,
                                     trailerUrl = SampleCatalogSeed.MP4_BLAZES,
+                                    owners = "PK Original Studios LLC",
+                                    productionCompany = "PK Studios",
+                                    director = "PK Direction Unit",
+                                    actors = listOf("Aria Sterling", "Marcus Chen"),
+                                    distributor = "PK Global Media Distribution",
+                                    copyrightInfo = "© 2026 PK Original Studios. All Rights Reserved.",
+                                    licensingDetails = "Authorized SVOD / AVOD Streaming • Offline Download Cleared",
+                                    regionAvailability = "Global (4K UHD)",
                                     downloadable = true,
                                     published = true,
                                 ) to true
@@ -205,7 +224,7 @@ fun AdminDashboardScreen(
                         ) {
                             Icon(Icons.Filled.Add, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Add Movie / TV Show / Web Series")
+                            Text("Upload New Movie / Series & Owner Assets")
                         }
                     }
 
@@ -218,14 +237,26 @@ fun AdminDashboardScreen(
                                 .border(1.dp, ObsidianCardBorder, RoundedCornerShape(14.dp))
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            PkArtworkImage(
+                                artworkKey = item.posterKey,
+                                contentDescription = item.title,
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                 Text(
-                                    text = "${MediaType.fromRaw(item.mediaType).label} • ${item.releaseYear} • ${if (item.published) "Published" else "Draft"}",
+                                    text = "${MediaType.fromRaw(item.mediaType).label} • ${item.maxResolution} • ${if (item.published) "Published" else "Draft"}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary,
+                                )
+                                Text(
+                                    text = "Owner: ${item.owners.ifBlank { item.creatorName }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ElectricCyan,
                                 )
                             }
                             Row {
@@ -254,11 +285,15 @@ fun AdminDashboardScreen(
                                 editingChannel = LiveChannel(
                                     name = "",
                                     category = LiveCategory.ENTERTAINMENT.name,
+                                    language = "English",
+                                    country = "Global",
                                     channelNumber = 120L,
                                     logoKey = "img_live_studio",
                                     streamUrl = SampleCatalogSeed.HLS_MUX_BBB,
                                     currentProgram = "Live Broadcast",
                                     nextProgram = "Upcoming Special",
+                                    programDescription = "24/7 authorized live feed",
+                                    popularityScore = 850L,
                                     active = true,
                                     viewerCount = 500L,
                                 ) to true
@@ -287,7 +322,7 @@ fun AdminDashboardScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("CH ${ch.channelNumber} • ${ch.name}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                 Text(
-                                    text = "${LiveCategory.fromRaw(ch.category).label} • ${if (ch.active) "On Air" else "Offline"}",
+                                    text = "${LiveCategory.fromRaw(ch.category).label} • ${ch.language} (${ch.country}) • ${if (ch.active) "On Air" else "Offline"}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary,
                                 )
@@ -388,7 +423,7 @@ fun AdminDashboardScreen(
                 }
             }
 
-            // 4. Monetization & Analytics
+            // 4. Monetization, Sponsorships & Analytics
             3 -> {
                 MonetizationAdminTab(
                     config = monetizationConfig,
@@ -445,6 +480,9 @@ private fun MonetizationAdminTab(
     var interstitialId by remember(config) { mutableStateOf(config.interstitialAdUnitId) }
     var rewardedId by remember(config) { mutableStateOf(config.rewardedAdUnitId) }
     var revShare by remember(config) { mutableStateOf(config.creatorRevenueSharePct.toString()) }
+    var sponsorEnabled by remember(config) { mutableStateOf(config.sponsorshipEnabled) }
+    var sponsorPartner by remember(config) { mutableStateOf(config.sponsorshipPartner) }
+    var sponsorTagline by remember(config) { mutableStateOf(config.sponsorshipTagline) }
 
     val totalRevenue = earnings.sumOf { it.adRevenueUsd + it.subscriptionShareUsd }
     val totalImpressions = earnings.sumOf { it.impressions }
@@ -470,14 +508,14 @@ private fun MonetizationAdminTab(
         }
         item {
             Text(
-                text = "Total Ad Impressions: $totalImpressions",
+                text = "Recorded Ad Impressions: $totalImpressions",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
             )
         }
 
         item {
-            Text("AdMob & Revenue Controls", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+            Text("AdMob, Sponsorship & Revenue Controls", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
         }
         item {
             Column(
@@ -501,6 +539,24 @@ private fun MonetizationAdminTab(
                     Text("Rewarded Ads", color = TextPrimary)
                     Switch(checked = rewardedEnabled, onCheckedChange = { rewardedEnabled = it })
                 }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Brand Sponsorship Showcase", color = AmberGold)
+                    Switch(checked = sponsorEnabled, onCheckedChange = { sponsorEnabled = it })
+                }
+                OutlinedTextField(
+                    value = sponsorPartner,
+                    onValueChange = { sponsorPartner = it },
+                    label = { Text("Sponsorship Partner Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = sponsorTagline,
+                    onValueChange = { sponsorTagline = it },
+                    label = { Text("Sponsorship Tagline") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(
                     value = bannerId,
                     onValueChange = { bannerId = it },
@@ -540,6 +596,9 @@ private fun MonetizationAdminTab(
                                 interstitialAdUnitId = interstitialId.trim(),
                                 rewardedAdUnitId = rewardedId.trim(),
                                 creatorRevenueSharePct = revShare.toLongOrNull()?.coerceIn(0L, 95L) ?: 70L,
+                                sponsorshipEnabled = sponsorEnabled,
+                                sponsorshipPartner = sponsorPartner.trim(),
+                                sponsorshipTagline = sponsorTagline.trim(),
                             )
                         )
                     },
@@ -584,21 +643,97 @@ private fun CatalogEditorDialog(
     var mediaType by remember { mutableStateOf(initial.mediaType) }
     var language by remember { mutableStateOf(initial.language) }
     var category by remember { mutableStateOf(initial.category) }
+    var releaseDate by remember { mutableStateOf(initial.releaseDate) }
+    var maxResolution by remember { mutableStateOf(initial.maxResolution.ifBlank { "4K UHD" }) }
+    var posterKey by remember { mutableStateOf(initial.posterKey) }
+    var trailerUrl by remember { mutableStateOf(initial.trailerUrl) }
     var streamUrl by remember { mutableStateOf(initial.streamUrl) }
+    var owners by remember { mutableStateOf(initial.owners) }
+    var productionCompany by remember { mutableStateOf(initial.productionCompany) }
+    var director by remember { mutableStateOf(initial.director) }
+    var actorsRaw by remember { mutableStateOf(initial.actors.joinToString(", ")) }
+    var distributor by remember { mutableStateOf(initial.distributor) }
+    var copyrightInfo by remember { mutableStateOf(initial.copyrightInfo) }
+    var licensingDetails by remember { mutableStateOf(initial.licensingDetails) }
+    var regionAvailability by remember { mutableStateOf(initial.regionAvailability) }
     var downloadable by remember { mutableStateOf(initial.downloadable) }
     var published by remember { mutableStateOf(initial.published) }
+
+    val pickPosterLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            posterKey = uri.toString()
+        }
+    }
+
+    val presetArtworks = listOf(
+        "img_hero_nebula" to "Nebula",
+        "img_poster_cyber" to "Cyber",
+        "img_poster_dynasty" to "Dynasty",
+        "img_live_studio" to "Studio",
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianElevated,
-        title = { Text(if (isNew) "Add Title" else "Edit Title", color = TextPrimary) },
+        title = {
+            Text(
+                text = if (isNew) "Upload Title & Owner Assets" else "Edit Title & Owner Assets",
+                color = TextPrimary,
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .height(440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PkArtworkImage(
+                        artworkKey = posterKey,
+                        contentDescription = "Poster Preview",
+                        modifier = Modifier
+                            .size(60.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            pickPosterLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Pick Poster Asset")
+                    }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(presetArtworks) { (key, label) ->
+                        Surface(
+                            color = if (posterKey == key) ElectricCyan.copy(alpha = 0.25f) else ObsidianSurface,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.clickable { posterKey = key },
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = TextPrimary, modifier = Modifier.padding(8.dp))
+                        }
+                    }
+                }
+                OutlinedTextField(value = posterKey, onValueChange = { posterKey = it }, label = { Text("Poster URL or Asset Key") }, singleLine = true)
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
                 OutlinedTextField(value = synopsis, onValueChange = { synopsis = it }, label = { Text("Synopsis") }, maxLines = 3)
                 OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, singleLine = true)
                 OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language") }, singleLine = true)
+                OutlinedTextField(value = releaseDate, onValueChange = { releaseDate = it }, label = { Text("Release Date (YYYY-MM-DD)") }, singleLine = true)
+                OutlinedTextField(value = maxResolution, onValueChange = { maxResolution = it }, label = { Text("Max Resolution (e.g. 4K UHD / 1080p)") }, singleLine = true)
                 OutlinedTextField(value = streamUrl, onValueChange = { streamUrl = it }, label = { Text("HLS / MP4 Stream URL") }, singleLine = true)
+                OutlinedTextField(value = trailerUrl, onValueChange = { trailerUrl = it }, label = { Text("Trailer URL") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MediaType.entries.forEach { t ->
                         Surface(
@@ -610,6 +745,16 @@ private fun CatalogEditorDialog(
                         }
                     }
                 }
+                Text("Owner, Cast & Licensing Metadata", style = MaterialTheme.typography.labelLarge, color = AmberGold)
+                OutlinedTextField(value = owners, onValueChange = { owners = it }, label = { Text("Content Owner / Rights Holder") }, singleLine = true)
+                OutlinedTextField(value = productionCompany, onValueChange = { productionCompany = it }, label = { Text("Production Company") }, singleLine = true)
+                OutlinedTextField(value = director, onValueChange = { director = it }, label = { Text("Director") }, singleLine = true)
+                OutlinedTextField(value = actorsRaw, onValueChange = { actorsRaw = it }, label = { Text("Cast / Actors (comma-separated)") }, singleLine = true)
+                OutlinedTextField(value = distributor, onValueChange = { distributor = it }, label = { Text("Distributor") }, singleLine = true)
+                OutlinedTextField(value = copyrightInfo, onValueChange = { copyrightInfo = it }, label = { Text("Copyright Notice") }, singleLine = true)
+                OutlinedTextField(value = licensingDetails, onValueChange = { licensingDetails = it }, label = { Text("Licensing Details") }, maxLines = 2)
+                OutlinedTextField(value = regionAvailability, onValueChange = { regionAvailability = it }, label = { Text("Region Availability") }, singleLine = true)
+
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Allow Offline Downloads", color = TextPrimary)
                     Switch(checked = downloadable, onCheckedChange = { downloadable = it })
@@ -624,6 +769,7 @@ private fun CatalogEditorDialog(
             Button(
                 onClick = {
                     if (title.isNotBlank() && streamUrl.isNotBlank()) {
+                        val parsedActors = actorsRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                         onSave(
                             initial.copy(
                                 title = title.trim(),
@@ -631,7 +777,20 @@ private fun CatalogEditorDialog(
                                 mediaType = mediaType,
                                 category = category.trim().ifBlank { "Trending" },
                                 language = language.trim().ifBlank { "English" },
+                                releaseDate = releaseDate.trim().ifBlank { "${initial.releaseYear}-01-15" },
+                                maxResolution = maxResolution.trim().ifBlank { "1080p Full HD" },
+                                posterKey = posterKey.trim().ifBlank { "img_poster_cyber" },
+                                backdropKey = posterKey.trim().ifBlank { initial.backdropKey },
+                                trailerUrl = trailerUrl.trim(),
                                 streamUrl = streamUrl.trim(),
+                                owners = owners.trim().ifBlank { "PK Original Studios LLC" },
+                                productionCompany = productionCompany.trim().ifBlank { initial.creatorName },
+                                director = director.trim().ifBlank { "PK Direction Unit" },
+                                actors = parsedActors.ifEmpty { listOf("PK Ensemble Cast") },
+                                distributor = distributor.trim().ifBlank { "PK Global Media Distribution" },
+                                copyrightInfo = copyrightInfo.trim(),
+                                licensingDetails = licensingDetails.trim(),
+                                regionAvailability = regionAvailability.trim().ifBlank { "Global" },
                                 downloadable = downloadable,
                                 published = published,
                             )
@@ -639,7 +798,7 @@ private fun CatalogEditorDialog(
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = CrimsonPrimary),
-            ) { Text("Save") }
+            ) { Text("Save & Publish") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
@@ -657,16 +816,25 @@ private fun LiveChannelEditorDialog(
     var name by remember { mutableStateOf(initial.name) }
     var number by remember { mutableStateOf(initial.channelNumber.toString()) }
     var category by remember { mutableStateOf(initial.category) }
+    var language by remember { mutableStateOf(initial.language) }
+    var country by remember { mutableStateOf(initial.country) }
     var program by remember { mutableStateOf(initial.currentProgram) }
+    var nextProgram by remember { mutableStateOf(initial.nextProgram) }
+    var programDesc by remember { mutableStateOf(initial.programDescription) }
     var streamUrl by remember { mutableStateOf(initial.streamUrl) }
     var active by remember { mutableStateOf(initial.active) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = ObsidianElevated,
-        title = { Text(if (isNew) "Add Channel" else "Edit Channel", color = TextPrimary) },
+        title = { Text(if (isNew) "Add Live Channel" else "Edit Live Channel", color = TextPrimary) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .height(380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Channel Name") }, singleLine = true)
                 OutlinedTextField(
                     value = number,
@@ -674,16 +842,20 @@ private fun LiveChannelEditorDialog(
                     label = { Text("Channel #") },
                     singleLine = true,
                 )
+                OutlinedTextField(value = language, onValueChange = { language = it }, label = { Text("Language") }, singleLine = true)
+                OutlinedTextField(value = country, onValueChange = { country = it }, label = { Text("Country") }, singleLine = true)
                 OutlinedTextField(value = program, onValueChange = { program = it }, label = { Text("Current Program") }, singleLine = true)
+                OutlinedTextField(value = nextProgram, onValueChange = { nextProgram = it }, label = { Text("Next Program") }, singleLine = true)
+                OutlinedTextField(value = programDesc, onValueChange = { programDesc = it }, label = { Text("Program Info") }, maxLines = 2)
                 OutlinedTextField(value = streamUrl, onValueChange = { streamUrl = it }, label = { Text("Live Stream URL") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LiveCategory.entries.take(3).forEach { c ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(LiveCategory.entries) { c ->
                         Surface(
                             color = if (category == c.name) CrimsonPrimary else ObsidianSurface,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.clickable { category = c.name },
                         ) {
-                            Text(c.label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
+                            Text(c.label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(8.dp))
                         }
                     }
                 }
@@ -702,7 +874,11 @@ private fun LiveChannelEditorDialog(
                                 name = name.trim(),
                                 channelNumber = number.toLongOrNull()?.coerceIn(1L, 9999L) ?: 101L,
                                 category = category,
+                                language = language.trim().ifBlank { "English" },
+                                country = country.trim().ifBlank { "Global" },
                                 currentProgram = program.trim(),
+                                nextProgram = nextProgram.trim(),
+                                programDescription = programDesc.trim(),
                                 streamUrl = streamUrl.trim(),
                                 active = active,
                             )

@@ -215,6 +215,7 @@ class PkTvRepository(
         positionMs: Long,
         durationMs: Long,
         episodeId: String = "",
+        episodeTitle: String = "",
     ): Result<Unit> = runMutation(OperationType.WRITE, "users/$userId/watch_history/$mediaId") {
         val uid = requireUserId()
         check(uid == userId)
@@ -222,6 +223,7 @@ class PkTvRepository(
         val docRef = db.collection("users").document(uid).collection("watch_history").document(mediaId)
         val snap = docRef.get().await()
         val safeType = if (mediaType == "LIVE") "LIVE" else MediaType.fromRaw(mediaType).name
+        val deviceLabel = android.os.Build.MODEL.orEmpty().ifBlank { "Android Device" }.take(80)
         if (snap.exists()) {
             val updates = mutableMapOf<String, Any>(
                 "title" to title.take(160),
@@ -229,10 +231,14 @@ class PkTvRepository(
                 "mediaType" to safeType,
                 "positionMs" to positionMs.coerceAtLeast(0L),
                 "durationMs" to durationMs.coerceAtLeast(0L),
+                "deviceName" to deviceLabel,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             if (episodeId.isNotBlank()) {
                 updates["episodeId"] = episodeId.take(128)
+            }
+            if (episodeTitle.isNotBlank()) {
+                updates["episodeTitle"] = episodeTitle.take(160)
             }
             docRef.update(updates).await()
         } else {
@@ -243,11 +249,15 @@ class PkTvRepository(
                 "mediaType" to safeType,
                 "positionMs" to positionMs.coerceAtLeast(0L),
                 "durationMs" to durationMs.coerceAtLeast(0L),
+                "deviceName" to deviceLabel,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             if (episodeId.isNotBlank()) {
                 payload["episodeId"] = episodeId.take(128)
+            }
+            if (episodeTitle.isNotBlank()) {
+                payload["episodeTitle"] = episodeTitle.take(160)
             }
             docRef.set(payload).await()
         }

@@ -121,10 +121,10 @@ fun AuthScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_launcher_emblem_1796169323731),
+                    painter = painterResource(id = R.drawable.pk_tv_brand_logo),
                     contentDescription = "PK TV emblem",
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(54.dp)
                         .clip(RoundedCornerShape(12.dp)),
                     contentScale = ContentScale.Crop,
                 )
@@ -150,7 +150,7 @@ fun AuthScreen(
                     color = TextPrimary,
                 )
                 Text(
-                    text = "Stream adaptive 1080p originals, watch live television channels, and save authorized downloads for offline flights.",
+                    text = "Stream adaptive HD, Full HD & 4K originals, cast to Smart TVs, watch live television channels, and sync progress across devices.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = TextSecondary,
                 )
@@ -159,7 +159,7 @@ fun AuthScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    FeatureChip(Icons.Filled.HighQuality, "144p–1080p", ElectricCyan, Modifier.weight(1f))
+                    FeatureChip(Icons.Filled.HighQuality, "HD–4K UHD", ElectricCyan, Modifier.weight(1f))
                     FeatureChip(Icons.Filled.LiveTv, "Live TV", CrimsonPrimary, Modifier.weight(1f))
                     FeatureChip(Icons.Filled.DownloadForOffline, "Offline", AmberGold, Modifier.weight(1f))
                 }

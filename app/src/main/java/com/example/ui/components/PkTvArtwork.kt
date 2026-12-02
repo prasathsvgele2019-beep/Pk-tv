@@ -72,7 +72,11 @@ fun PkArtworkImage(
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     val fallbackRes = resolveLocalDrawable(artworkKey)
-    if (artworkKey.startsWith("http://") || artworkKey.startsWith("https://")) {
+    val isUriOrUrl = artworkKey.startsWith("http://") ||
+        artworkKey.startsWith("https://") ||
+        artworkKey.startsWith("content://") ||
+        artworkKey.startsWith("file://")
+    if (isUriOrUrl) {
         AsyncImage(
             model = artworkKey,
             contentDescription = contentDescription,
@@ -207,15 +211,34 @@ fun MediaPosterCard(
                 )
             }
 
-            // Type label bottom-left
-            Text(
-                text = MediaType.fromRaw(item.mediaType).label.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = ElectricCyan,
+            // Type & resolution label bottom-left
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(8.dp),
-            )
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = MediaType.fromRaw(item.mediaType).label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ElectricCyan,
+                )
+                if (item.maxResolution.contains("4K", ignoreCase = true)) {
+                    Surface(
+                        color = Color(0xCC080A10),
+                        shape = RoundedCornerShape(4.dp),
+                    ) {
+                        Text(
+                            text = "4K",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AmberGold,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -243,10 +266,13 @@ fun ContinueWatchingCard(
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0.05f, 1f)
     } else 0.35f
+    val remainingMin = if (item.durationMs > item.positionMs) {
+        ((item.durationMs - item.positionMs) / 60_000L).coerceAtLeast(1L)
+    } else 0L
 
     Column(
         modifier = Modifier
-            .width(196.dp)
+            .width(204.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(ObsidianSurface)
             .border(1.dp, ObsidianCardBorder, RoundedCornerShape(14.dp))
@@ -272,6 +298,22 @@ fun ContinueWatchingCard(
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = "Resume", tint = Color.White)
             }
+            if (remainingMin > 0L) {
+                Surface(
+                    color = ObsidianGlass,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp),
+                ) {
+                    Text(
+                        text = "${remainingMin}m left",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextPrimary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
         }
         LinearProgressIndicator(
             progress = { progress },
@@ -289,10 +331,18 @@ fun ContinueWatchingCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val syncLabel = buildString {
+                append("${(progress * 100).toInt()}%")
+                if (item.deviceName.isNotBlank()) {
+                    append(" • Synced (${item.deviceName})")
+                }
+            }
             Text(
-                text = "${(progress * 100).toInt()}% watched",
+                text = syncLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -315,11 +365,12 @@ fun DownloadQualityDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Select offline download resolution for \"$title\"",
+                    text = "Select authorized offline resolution for \"$title\"",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 VideoQuality.downloadQualities.forEach { quality ->
                     val sizeHint = when (quality) {
+                        VideoQuality.Q_2160P -> "4K UHD • ~3.2 GB"
                         VideoQuality.Q_1080P -> "Full HD • ~1.4 GB"
                         VideoQuality.Q_720P -> "HD • ~720 MB"
                         VideoQuality.Q_480P -> "Standard • ~380 MB"
@@ -334,7 +385,7 @@ fun DownloadQualityDialog(
                             .clip(RoundedCornerShape(10.dp))
                             .background(ObsidianSurface)
                             .clickable { onSelectQuality(quality) }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

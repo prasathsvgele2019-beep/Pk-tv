@@ -23,22 +23,33 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +65,7 @@ import com.example.R
 import com.example.ads.AdMobBannerSlot
 import com.example.media.DownloadStatus
 import com.example.media.OfflineDownloadItem
+import com.example.model.AppNotificationItem
 import com.example.model.CatalogItem
 import com.example.model.FavoriteItem
 import com.example.model.LiveChannel
@@ -66,26 +78,35 @@ import com.example.ui.components.ContinueWatchingCard
 import com.example.ui.components.MediaPosterCard
 import com.example.ui.components.PkArtworkImage
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.TvCastBottomSheet
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ObsidianCardBorder
 import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.ObsidianGlass
+import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     catalogState: UiState<List<CatalogItem>>,
     liveChannelsState: UiState<List<LiveChannel>>,
+    recommendedItems: List<CatalogItem>,
+    notifications: List<AppNotificationItem>,
+    unreadNotificationCount: Int,
     favorites: List<FavoriteItem>,
     watchHistory: List<WatchHistoryItem>,
     downloads: List<OfflineDownloadItem>,
     userProfile: UserProfile?,
     monetizationConfig: MonetizationConfig,
     onOpenSearch: () -> Unit,
+    onMarkNotificationsSeen: () -> Unit,
+    onOpenNotificationMedia: (String) -> Unit,
+    onStatusMessage: (String) -> Unit,
     onOpenDetail: (CatalogItem) -> Unit,
     onPlayCatalogItem: (CatalogItem) -> Unit,
     onToggleFavorite: (CatalogItem) -> Unit,
@@ -96,6 +117,9 @@ fun HomeScreen(
     val downloadedIds = downloads.filter { it.status == DownloadStatus.COMPLETED }.map { it.mediaId }.toSet()
     val favoriteIds = favorites.map { it.mediaId }.toSet()
     val isFreeTier = SubscriptionTier.fromRaw(userProfile?.subscriptionTier ?: "") == SubscriptionTier.FREE
+
+    var showNotificationsSheet by remember { mutableStateOf(false) }
+    var showCastSheet by remember { mutableStateOf(false) }
 
     when (catalogState) {
         is UiState.Loading -> {
@@ -128,6 +152,12 @@ fun HomeScreen(
                         FeaturedHeroBanner(
                             hero = hero,
                             isFavorite = hero.id in favoriteIds,
+                            unreadCount = unreadNotificationCount,
+                            onCastClick = { showCastSheet = true },
+                            onNotificationsClick = {
+                                onMarkNotificationsSeen()
+                                showNotificationsSheet = true
+                            },
                             onSearchClick = onOpenSearch,
                             onPlay = { onPlayCatalogItem(hero) },
                             onInfo = { onOpenDetail(hero) },
@@ -143,11 +173,49 @@ fun HomeScreen(
                     }
                 }
 
-                // Continue Watching
+                // Brand Sponsorship Placement
+                if (monetizationConfig.sponsorshipEnabled && monetizationConfig.sponsorshipPartner.isNotBlank()) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(ObsidianElevated)
+                                .border(1.dp, AmberGold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(Icons.Filled.Campaign, contentDescription = null, tint = AmberGold)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Partner Showcase • ${monetizationConfig.sponsorshipPartner}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = AmberGold,
+                                )
+                                Text(
+                                    text = monetizationConfig.sponsorshipTagline.ifBlank {
+                                        "Legitimate brand sponsorship supporting creator payouts"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Cross-Device Continue Watching
                 if (watchHistory.isNotEmpty()) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionHeader("Continue Watching", "Pick up right where you left off")
+                            SectionHeader(
+                                title = "Continue Watching",
+                                subtitle = "Synced across your devices",
+                            )
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -163,13 +231,26 @@ fun HomeScreen(
                     }
                 }
 
+                // Personalized Recommendations
+                if (recommendedItems.isNotEmpty()) {
+                    item {
+                        CatalogHorizontalRail(
+                            title = "Recommended For You",
+                            subtitle = "Personalized from your watch history & list",
+                            items = recommendedItems,
+                            downloadedIds = downloadedIds,
+                            onOpenDetail = onOpenDetail,
+                        )
+                    }
+                }
+
                 // Live Broadcast Strip
                 if (liveChannels.isNotEmpty()) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SectionHeader(
                                 title = "Live on PK TV",
-                                subtitle = "24/7 news, sports & cinema feeds",
+                                subtitle = "24/7 global news, sports & cinema feeds",
                                 trailingAction = {
                                     Text(
                                         text = "View All",
@@ -188,7 +269,7 @@ fun HomeScreen(
                                 items(liveChannels.take(5), key = { it.id }) { ch ->
                                     Row(
                                         modifier = Modifier
-                                            .width(248.dp)
+                                            .width(258.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .background(ObsidianElevated)
                                             .border(1.dp, ObsidianCardBorder, RoundedCornerShape(14.dp))
@@ -229,6 +310,12 @@ fun HomeScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
+                                            Text(
+                                                text = "${ch.language} • ${ch.country}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ElectricCyan,
+                                                maxLines = 1,
+                                            )
                                         }
                                         Icon(Icons.Filled.LiveTv, null, tint = ElectricCyan, modifier = Modifier.size(18.dp))
                                     }
@@ -253,7 +340,7 @@ fun HomeScreen(
                 item {
                     CatalogHorizontalRail(
                         title = "PK Originals",
-                        subtitle = "Exclusive films & creator series",
+                        subtitle = "Exclusive 4K films & creator series",
                         items = originals,
                         downloadedIds = downloadedIds,
                         onOpenDetail = onOpenDetail,
@@ -287,6 +374,70 @@ fun HomeScreen(
                     }
                 }
             }
+
+            if (showNotificationsSheet) {
+                ModalBottomSheet(
+                    onDismissRequest = { showNotificationsSheet = false },
+                    containerColor = ObsidianElevated,
+                    contentColor = TextPrimary,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Notifications & Premieres", style = MaterialTheme.typography.titleLarge)
+                        if (notifications.isEmpty()) {
+                            Text(
+                                text = "Notifications are paused or no new alerts right now. Manage alerts in Studio.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                        } else {
+                            notifications.forEach { note ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(ObsidianSurface)
+                                        .border(1.dp, ObsidianCardBorder, RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            showNotificationsSheet = false
+                                            note.targetMediaId?.let(onOpenNotificationMedia)
+                                        }
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Surface(color = CrimsonPrimary.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
+                                        Text(
+                                            text = note.badge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CrimsonPrimary,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(note.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                        Text(note.message, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
+            }
+
+            if (showCastSheet) {
+                TvCastBottomSheet(
+                    title = hero?.title,
+                    streamUrl = hero?.streamUrl,
+                    onDismiss = { showCastSheet = false },
+                    onStatusMessage = onStatusMessage,
+                )
+            }
         }
     }
 }
@@ -295,6 +446,9 @@ fun HomeScreen(
 private fun FeaturedHeroBanner(
     hero: CatalogItem,
     isFavorite: Boolean,
+    unreadCount: Int,
+    onCastClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
     onSearchClick: () -> Unit,
     onPlay: () -> Unit,
     onInfo: () -> Unit,
@@ -303,7 +457,7 @@ private fun FeaturedHeroBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(430.dp),
+            .height(440.dp),
     ) {
         PkArtworkImage(
             artworkKey = hero.backdropKey,
@@ -327,7 +481,7 @@ private fun FeaturedHeroBanner(
                 )
         )
 
-        // Top Floating Brand + Search
+        // Top Floating Brand + Cast + Notifications + Search
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -340,11 +494,11 @@ private fun FeaturedHeroBanner(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_launcher_emblem_1796169323731),
+                    painter = painterResource(id = R.drawable.pk_tv_brand_logo),
                     contentDescription = "PK TV logo",
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(9.dp)),
                     contentScale = ContentScale.Crop,
                 )
                 Text(
@@ -354,14 +508,44 @@ private fun FeaturedHeroBanner(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            IconButton(
-                onClick = onSearchClick,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(ObsidianGlass)
-                    .testTag("home_search_button"),
-            ) {
-                Icon(Icons.Filled.Search, contentDescription = "Search catalog", tint = TextPrimary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(
+                    onClick = onCastClick,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ObsidianGlass)
+                        .testTag("home_cast_button"),
+                ) {
+                    Icon(Icons.Filled.Cast, contentDescription = "Cast to TV", tint = ElectricCyan)
+                }
+                IconButton(
+                    onClick = onNotificationsClick,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ObsidianGlass)
+                        .testTag("home_notifications_button"),
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (unreadCount > 0) {
+                                Badge(containerColor = CrimsonPrimary) {
+                                    Text("$unreadCount", color = Color.White)
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = TextPrimary)
+                    }
+                }
+                IconButton(
+                    onClick = onSearchClick,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ObsidianGlass)
+                        .testTag("home_search_button"),
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = "Search catalog", tint = TextPrimary)
+                }
             }
         }
 
@@ -385,6 +569,17 @@ private fun FeaturedHeroBanner(
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+                Surface(
+                    color = ObsidianGlass,
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        text = hero.maxResolution.ifBlank { "1080p" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ElectricCyan,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                     )
                 }
                 Row(

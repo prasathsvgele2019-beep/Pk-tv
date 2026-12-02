@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessHigh
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Forward10
@@ -100,6 +101,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.media.DownloadEngine
 import com.example.model.VideoQuality
+import com.example.ui.components.TvCastBottomSheet
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CrimsonPrimary
 import com.example.ui.theme.ElectricCyan
@@ -147,6 +149,7 @@ fun PkPlayerScreen(
     onQualitySelected: (VideoQuality) -> Unit,
     onSpeedSelected: (Float) -> Unit,
     onSaveProgress: (positionMs: Long, durationMs: Long) -> Unit,
+    onStatusMessage: (String) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -166,6 +169,7 @@ fun PkPlayerScreen(
     var selectedQuality by remember { mutableStateOf(initialQuality) }
     var playbackSpeed by remember { mutableFloatStateOf(initialSpeed) }
     var activeSheet by remember { mutableStateOf(PlayerSheetType.NONE) }
+    var showCastSheet by remember { mutableStateOf(false) }
 
     var isBuffering by remember { mutableStateOf(true) }
     var isPlaying by remember { mutableStateOf(true) }
@@ -347,10 +351,15 @@ fun PkPlayerScreen(
     }
 
     LaunchedEffect(exoPlayer) {
+        var tick = 0
         while (true) {
             currentPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
             durationMs = exoPlayer.duration.coerceAtLeast(0L)
             bufferedPct = exoPlayer.bufferedPercentage
+            tick++
+            if (!isLive && tick % 30 == 0 && currentPosMs > 2000L) {
+                onSaveProgress(currentPosMs, durationMs)
+            }
             delay(500L)
         }
     }
@@ -642,6 +651,12 @@ fun PkPlayerScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         IconButton(
+                            onClick = { showCastSheet = true },
+                            modifier = Modifier.testTag("player_cast_button"),
+                        ) {
+                            Icon(Icons.Filled.Cast, contentDescription = "Cast to TV", tint = ElectricCyan)
+                        }
+                        IconButton(
                             onClick = { locked = true },
                             modifier = Modifier.testTag("lock_player_button"),
                         ) {
@@ -840,7 +855,13 @@ fun PkPlayerScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
-                                            text = if (quality == VideoQuality.AUTO) "Auto (Adaptive ABR)" else quality.label,
+                                            text = when (quality) {
+                                                VideoQuality.AUTO -> "Auto (Adaptive ABR)"
+                                                VideoQuality.Q_2160P -> "4K UHD (2160p)"
+                                                VideoQuality.Q_1080P -> "Full HD (1080p)"
+                                                VideoQuality.Q_720P -> "HD (720p)"
+                                                else -> quality.label
+                                            },
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = if (isChosen) ElectricCyan else TextPrimary,
                                         )
@@ -981,6 +1002,15 @@ fun PkPlayerScreen(
                     PlayerSheetType.NONE -> Unit
                 }
             }
+        }
+
+        if (showCastSheet) {
+            TvCastBottomSheet(
+                title = title,
+                streamUrl = streamUrl,
+                onDismiss = { showCastSheet = false },
+                onStatusMessage = onStatusMessage,
+            )
         }
     }
 }

@@ -86,6 +86,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
@@ -104,6 +105,7 @@ import kotlinx.serialization.Serializable
     val isLive: Boolean,
     val initialPositionMs: Long,
     val episodeId: String = "",
+    val episodeTitle: String = "",
 )
 
 private data class TopLevelTab(
@@ -184,6 +186,9 @@ private fun AuthenticatedPkTvShell(
 
     val catalogState by viewModel.catalogState.collectAsStateWithLifecycle()
     val liveChannelsState by viewModel.liveChannelsState.collectAsStateWithLifecycle()
+    val recommendedItems by viewModel.recommendedItems.collectAsStateWithLifecycle()
+    val notifications by viewModel.notifications.collectAsStateWithLifecycle()
+    val unreadNotificationsCount by viewModel.unreadNotificationsCount.collectAsStateWithLifecycle()
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
     val watchHistory by viewModel.watchHistory.collectAsStateWithLifecycle()
     val downloads by viewModel.offlineDownloads.collectAsStateWithLifecycle()
@@ -193,7 +198,7 @@ private fun AuthenticatedPkTvShell(
     val playerSettings by viewModel.playerSettings.collectAsStateWithLifecycle()
     val discoverFilter by viewModel.discoverFilter.collectAsStateWithLifecycle()
     val discoverItems by viewModel.filteredDiscoverItems.collectAsStateWithLifecycle()
-    val liveCategory by viewModel.selectedLiveCategory.collectAsStateWithLifecycle()
+    val liveFilter by viewModel.liveFilter.collectAsStateWithLifecycle()
     val adminCatalog by viewModel.adminCatalog.collectAsStateWithLifecycle()
     val adminChannels by viewModel.adminLiveChannels.collectAsStateWithLifecycle()
     val adminUsers by viewModel.adminUsers.collectAsStateWithLifecycle()
@@ -240,6 +245,7 @@ private fun AuthenticatedPkTvShell(
         isLive: Boolean,
         resumeMs: Long = 0L,
         episodeId: String = "",
+        episodeTitle: String = "",
     ) {
         viewModel.maybeShowInterstitialBeforePlay(activity) {
             navController.navigate(
@@ -252,6 +258,7 @@ private fun AuthenticatedPkTvShell(
                     isLive = isLive,
                     initialPositionMs = resumeMs,
                     episodeId = episodeId,
+                    episodeTitle = episodeTitle,
                 )
             )
         }
@@ -347,12 +354,18 @@ private fun AuthenticatedPkTvShell(
                             HomeScreen(
                                 catalogState = catalogState,
                                 liveChannelsState = liveChannelsState,
+                                recommendedItems = recommendedItems,
+                                notifications = notifications,
+                                unreadNotificationCount = unreadNotificationsCount,
                                 favorites = favorites,
                                 watchHistory = watchHistory,
                                 downloads = downloads,
                                 userProfile = userProfile,
                                 monetizationConfig = monetizationConfig,
                                 onOpenSearch = { navController.navigate(DiscoverRoute) },
+                                onMarkNotificationsSeen = viewModel::markNotificationsSeen,
+                                onOpenNotificationMedia = { mediaId -> navController.navigate(DetailRoute(mediaId)) },
+                                onStatusMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                                 onOpenDetail = { item -> navController.navigate(DetailRoute(item.id)) },
                                 onPlayCatalogItem = { item ->
                                     val savedPos = watchHistory.firstOrNull { it.mediaId == item.id }?.positionMs ?: 0L
@@ -379,6 +392,7 @@ private fun AuthenticatedPkTvShell(
                                             isLive = false,
                                             resumeMs = history.positionMs,
                                             episodeId = history.episodeId,
+                                            episodeTitle = history.episodeTitle,
                                         )
                                     } else {
                                         navController.navigate(DetailRoute(history.mediaId))
@@ -411,8 +425,8 @@ private fun AuthenticatedPkTvShell(
                         composable<LiveTvRoute> {
                             LiveTvScreen(
                                 channelsState = liveChannelsState,
-                                selectedCategory = liveCategory,
-                                onSelectCategory = viewModel::setLiveCategory,
+                                liveFilter = liveFilter,
+                                onFilterChange = viewModel::updateLiveFilter,
                                 onWatchChannel = { ch ->
                                     launchPlayer(
                                         mediaId = ch.id,
@@ -423,6 +437,7 @@ private fun AuthenticatedPkTvShell(
                                         isLive = true,
                                     )
                                 },
+                                onStatusMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                             )
                         }
 
@@ -453,10 +468,12 @@ private fun AuthenticatedPkTvShell(
                                 userEmail = userEmail,
                                 userName = userName,
                                 isAdmin = isAdmin,
+                                notificationsEnabled = playerSettings.notificationsEnabled,
                                 monetizationConfig = monetizationConfig,
                                 creatorEarnings = creatorEarnings,
                                 favoritesCount = favorites.size,
                                 historyCount = watchHistory.size,
+                                onToggleNotifications = viewModel::setNotificationsEnabled,
                                 onSelectSubscription = viewModel::updateSubscription,
                                 onWatchRewardedAd = { viewModel.watchRewardedAd(activity) },
                                 onOpenAdminDashboard = { navController.navigate(AdminDashboardRoute) },
@@ -475,9 +492,15 @@ private fun AuthenticatedPkTvShell(
                             }.collectAsStateWithLifecycle(initialValue = emptyList())
 
                             if (item != null) {
+                                val similar = remember(catalog, item.id) {
+                                    catalog.filter { cand ->
+                                        cand.id != item.id && cand.genres.any { it in item.genres }
+                                    }.ifEmpty { catalog.filter { it.id != item.id } }.take(6)
+                                }
                                 MediaDetailScreen(
                                     item = item,
                                     episodes = episodes,
+                                    similarItems = similar,
                                     isFavorite = favorites.any { it.mediaId == item.id },
                                     downloadItem = downloads.firstOrNull { it.mediaId == item.id },
                                     onBack = { navController.popBackStack() },
@@ -512,12 +535,15 @@ private fun AuthenticatedPkTvShell(
                                             mediaType = item.mediaType,
                                             isLive = false,
                                             episodeId = ep.id,
+                                            episodeTitle = "S${ep.seasonNumber}E${ep.episodeNumber}: ${ep.title}",
                                         )
                                     },
+                                    onOpenSimilar = { sim -> navController.navigate(DetailRoute(sim.id)) },
                                     onToggleFavorite = viewModel::toggleFavorite,
                                     onDownloadWithQuality = { quality ->
                                         viewModel.startOfflineDownload(context, item, quality)
                                     },
+                                    onStatusMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                                 )
                             } else {
                                 Box(Modifier.fillMaxSize().padding(24.dp)) {
@@ -573,9 +599,11 @@ private fun AuthenticatedPkTvShell(
                                             positionMs = posMs,
                                             durationMs = durMs,
                                             episodeId = route.episodeId,
+                                            episodeTitle = route.episodeTitle,
                                         )
                                     }
                                 },
+                                onStatusMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                                 onBack = { navController.popBackStack() },
                             )
                         }

@@ -124,7 +124,7 @@ fun DownloadsScreen(
                     )
                     Text("No Offline Videos Yet", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                     Text(
-                        text = "Open any downloadable movie or series and tap Save to choose 144p–1080p quality.",
+                        text = "Open any downloadable movie or series and tap Save to choose 144p–4K UHD quality.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )

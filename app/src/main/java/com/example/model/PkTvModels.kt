@@ -61,6 +61,7 @@ enum class SubscriptionTier(val label: String) {
 
 enum class VideoQuality(val label: String, val maxHeight: Int) {
     AUTO("Auto", Int.MAX_VALUE),
+    Q_2160P("4K (2160p)", 2160),
     Q_1080P("1080p", 1080),
     Q_720P("720p", 720),
     Q_480P("480p", 480),
@@ -69,8 +70,8 @@ enum class VideoQuality(val label: String, val maxHeight: Int) {
     Q_144P("144p", 144);
 
     companion object {
-        val selectableResolutions = listOf(AUTO, Q_1080P, Q_720P, Q_480P, Q_360P, Q_240P, Q_144P)
-        val downloadQualities = listOf(Q_1080P, Q_720P, Q_480P, Q_360P, Q_240P, Q_144P)
+        val selectableResolutions = listOf(AUTO, Q_2160P, Q_1080P, Q_720P, Q_480P, Q_360P, Q_240P, Q_144P)
+        val downloadQualities = listOf(Q_2160P, Q_1080P, Q_720P, Q_480P, Q_360P, Q_240P, Q_144P)
     }
 }
 
@@ -85,9 +86,11 @@ data class CatalogItem(
     val category: String = "Trending",
     val language: String = "English",
     val releaseYear: Long = 2026L,
+    val releaseDate: String = "2026-01-15",
     val rating: Double = 8.0,
     val popularityScore: Long = 100L,
     val durationMinutes: Long = 90L,
+    val maxResolution: String = "4K UHD",
     val posterKey: String = "img_poster_cyber",
     val backdropKey: String = "img_hero_nebula",
     val trailerUrl: String = "",
@@ -97,6 +100,14 @@ data class CatalogItem(
     val published: Boolean = true,
     val creatorId: String = "",
     val creatorName: String = "PK Originals",
+    val owners: String = "PK Original Studios LLC",
+    val productionCompany: String = "PK Studios",
+    val director: String = "PK Direction Unit",
+    val actors: List<String> = listOf("Aria Sterling", "Marcus Chen"),
+    val distributor: String = "PK Global Media Distribution",
+    val copyrightInfo: String = "© 2026 PK Original Studios. All Rights Reserved.",
+    val licensingDetails: String = "Authorized SVOD / AVOD Streaming • Region-Cleared Offline Caching",
+    val regionAvailability: String = "Global (4K UHD / HDR)",
     val viewCount: Long = 0L,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
@@ -109,9 +120,11 @@ data class CatalogItem(
         "category" to category.ifBlank { "Trending" }.take(60),
         "language" to language.ifBlank { "English" }.take(40),
         "releaseYear" to releaseYear.coerceIn(1920L, 2035L),
+        "releaseDate" to releaseDate.ifBlank { "$releaseYear-01-15" }.take(32),
         "rating" to rating.coerceIn(0.0, 10.0),
         "popularityScore" to popularityScore.coerceAtLeast(0L),
         "durationMinutes" to durationMinutes.coerceIn(1L, 1000L),
+        "maxResolution" to maxResolution.ifBlank { "1080p Full HD" }.take(24),
         "posterKey" to posterKey.take(500),
         "backdropKey" to backdropKey.take(500),
         "trailerUrl" to trailerUrl.take(1000),
@@ -121,6 +134,14 @@ data class CatalogItem(
         "published" to published,
         "creatorId" to creatorId.take(128),
         "creatorName" to creatorName.ifBlank { "PK Originals" }.take(80),
+        "owners" to owners.ifBlank { "PK Original Studios LLC" }.take(120),
+        "productionCompany" to productionCompany.ifBlank { creatorName }.take(120),
+        "director" to director.ifBlank { "PK Direction Unit" }.take(120),
+        "actors" to (actors.take(12).ifEmpty { listOf("PK Ensemble Cast") }),
+        "distributor" to distributor.ifBlank { "PK Global Media Distribution" }.take(120),
+        "copyrightInfo" to copyrightInfo.ifBlank { "© $releaseYear PK TV Network" }.take(240),
+        "licensingDetails" to licensingDetails.ifBlank { "Authorized OTT Streaming License" }.take(300),
+        "regionAvailability" to regionAvailability.ifBlank { "Global" }.take(120),
         "viewCount" to viewCount.coerceAtLeast(0L),
         "createdAt" to FieldValue.serverTimestamp(),
         "updatedAt" to FieldValue.serverTimestamp(),
@@ -134,9 +155,11 @@ data class CatalogItem(
         "category" to category.ifBlank { "Trending" }.take(60),
         "language" to language.ifBlank { "English" }.take(40),
         "releaseYear" to releaseYear.coerceIn(1920L, 2035L),
+        "releaseDate" to releaseDate.ifBlank { "$releaseYear-01-15" }.take(32),
         "rating" to rating.coerceIn(0.0, 10.0),
         "popularityScore" to popularityScore.coerceAtLeast(0L),
         "durationMinutes" to durationMinutes.coerceIn(1L, 1000L),
+        "maxResolution" to maxResolution.ifBlank { "1080p Full HD" }.take(24),
         "posterKey" to posterKey.take(500),
         "backdropKey" to backdropKey.take(500),
         "trailerUrl" to trailerUrl.take(1000),
@@ -144,6 +167,14 @@ data class CatalogItem(
         "downloadable" to downloadable,
         "premiumOnly" to premiumOnly,
         "published" to published,
+        "owners" to owners.ifBlank { "PK Original Studios LLC" }.take(120),
+        "productionCompany" to productionCompany.ifBlank { creatorName }.take(120),
+        "director" to director.ifBlank { "PK Direction Unit" }.take(120),
+        "actors" to (actors.take(12).ifEmpty { listOf("PK Ensemble Cast") }),
+        "distributor" to distributor.ifBlank { "PK Global Media Distribution" }.take(120),
+        "copyrightInfo" to copyrightInfo.ifBlank { "© $releaseYear PK TV Network" }.take(240),
+        "licensingDetails" to licensingDetails.ifBlank { "Authorized OTT Streaming License" }.take(300),
+        "regionAvailability" to regionAvailability.ifBlank { "Global" }.take(120),
         "updatedAt" to FieldValue.serverTimestamp(),
     )
 }
@@ -181,11 +212,15 @@ data class LiveChannel(
     @DocumentId val id: String = "",
     val name: String = "",
     val category: String = LiveCategory.ENTERTAINMENT.name,
+    val language: String = "English",
+    val country: String = "Global",
     val channelNumber: Long = 101L,
     val logoKey: String = "img_live_studio",
     val streamUrl: String = "",
     val currentProgram: String = "",
     val nextProgram: String = "",
+    val programDescription: String = "",
+    val popularityScore: Long = 100L,
     val active: Boolean = true,
     val viewerCount: Long = 0L,
     val createdAt: Timestamp? = null,
@@ -194,11 +229,15 @@ data class LiveChannel(
     fun toCreateMap(): Map<String, Any> = mapOf(
         "name" to name.take(80),
         "category" to LiveCategory.fromRaw(category).name,
+        "language" to language.ifBlank { "English" }.take(40),
+        "country" to country.ifBlank { "Global" }.take(60),
         "channelNumber" to channelNumber.coerceIn(1L, 9999L),
         "logoKey" to logoKey.take(500),
         "streamUrl" to streamUrl.take(1000),
         "currentProgram" to currentProgram.take(120),
         "nextProgram" to nextProgram.take(120),
+        "programDescription" to programDescription.take(300),
+        "popularityScore" to popularityScore.coerceAtLeast(0L),
         "active" to active,
         "viewerCount" to viewerCount.coerceAtLeast(0L),
         "createdAt" to FieldValue.serverTimestamp(),
@@ -208,11 +247,15 @@ data class LiveChannel(
     fun toUpdateMap(): Map<String, Any> = mapOf(
         "name" to name.take(80),
         "category" to LiveCategory.fromRaw(category).name,
+        "language" to language.ifBlank { "English" }.take(40),
+        "country" to country.ifBlank { "Global" }.take(60),
         "channelNumber" to channelNumber.coerceIn(1L, 9999L),
         "logoKey" to logoKey.take(500),
         "streamUrl" to streamUrl.take(1000),
         "currentProgram" to currentProgram.take(120),
         "nextProgram" to nextProgram.take(120),
+        "programDescription" to programDescription.take(300),
+        "popularityScore" to popularityScore.coerceAtLeast(0L),
         "active" to active,
         "viewerCount" to viewerCount.coerceAtLeast(0L),
         "updatedAt" to FieldValue.serverTimestamp(),
@@ -260,6 +303,8 @@ data class WatchHistoryItem(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val episodeId: String = "",
+    val episodeTitle: String = "",
+    val deviceName: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
 )
@@ -291,6 +336,9 @@ data class MonetizationConfig(
     val plusMonthlyPriceUsd: Double = 4.99,
     val vipMonthlyPriceUsd: Double = 9.99,
     val creatorRevenueSharePct: Long = 70L,
+    val sponsorshipEnabled: Boolean = true,
+    val sponsorshipPartner: String = "Nova Spatial Audio",
+    val sponsorshipTagline: String = "Sponsored Showcase • Stream 4K HDR with Studio Acoustics",
     val updatedAt: Timestamp? = null,
 ) {
     fun toWriteMap(): Map<String, Any> = mapOf(
@@ -304,6 +352,9 @@ data class MonetizationConfig(
         "plusMonthlyPriceUsd" to plusMonthlyPriceUsd.coerceAtLeast(0.99),
         "vipMonthlyPriceUsd" to vipMonthlyPriceUsd.coerceAtLeast(1.99),
         "creatorRevenueSharePct" to creatorRevenueSharePct.coerceIn(0L, 95L),
+        "sponsorshipEnabled" to sponsorshipEnabled,
+        "sponsorshipPartner" to sponsorshipPartner.ifBlank { "PK Brand Partner" }.take(100),
+        "sponsorshipTagline" to sponsorshipTagline.take(220),
         "updatedAt" to FieldValue.serverTimestamp(),
     )
 }
@@ -323,4 +374,12 @@ data class CreatorEarning(
     val payoutStatus: String = "PENDING",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
+)
+
+data class AppNotificationItem(
+    val id: String,
+    val title: String,
+    val message: String,
+    val badge: String,
+    val targetMediaId: String? = null,
 )
