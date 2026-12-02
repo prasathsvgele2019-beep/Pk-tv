@@ -1,0 +1,6 @@
+{
+  "name": "PK TV",
+  "description": "PK TV App — OTT streaming platform for movies, series, live TV, offline downloads, and creator monetization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

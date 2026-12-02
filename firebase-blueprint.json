@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Movie, TV show, or web series entry in the PK TV streaming catalog.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["MOVIE", "SERIES", "WEB_SERIES"] },
+        "synopsis": { "type": "string" },
+        "genres": { "type": "array" },
+        "category": { "type": "string" },
+        "language": { "type": "string" },
+        "releaseYear": { "type": "integer" },
+        "rating": { "type": "number" },
+        "popularityScore": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "posterKey": { "type": "string" },
+        "backdropKey": { "type": "string" },
+        "trailerUrl": { "type": "string" },
+        "streamUrl": { "type": "string" },
+        "downloadable": { "type": "boolean" },
+        "premiumOnly": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "viewCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "title", "mediaType", "synopsis", "genres", "category", "language",
+        "releaseYear", "rating", "popularityScore", "durationMinutes",
+        "posterKey", "backdropKey", "trailerUrl", "streamUrl",
+        "downloadable", "premiumOnly", "published", "creatorId", "creatorName",
+        "viewCount", "createdAt", "updatedAt"
+      ]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "Episode belonging to a TV show or web series.",
+      "type": "object",
+      "properties": {
+        "seasonNumber": { "type": "integer" },
+        "episodeNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "streamUrl": { "type": "string" },
+        "thumbnailKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "seasonNumber", "episodeNumber", "title", "synopsis",
+        "durationMinutes", "streamUrl", "thumbnailKey", "createdAt", "updatedAt"
+      ]
+    },
+    "LiveChannel": {
+      "title": "LiveChannel",
+      "description": "Authorized live television channel with category and current program info.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["ENTERTAINMENT", "SPORTS", "MOVIES", "NEWS", "MUSIC", "KIDS"] },
+        "channelNumber": { "type": "integer" },
+        "logoKey": { "type": "string" },
+        "streamUrl": { "type": "string" },
+        "currentProgram": { "type": "string" },
+        "nextProgram": { "type": "string" },
+        "active": { "type": "boolean" },
+        "viewerCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name", "category", "channelNumber", "logoKey", "streamUrl",
+        "currentProgram", "nextProgram", "active", "viewerCount", "createdAt", "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, role, subscription tier, and reward points.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["VIEWER", "CREATOR", "ADMIN"] },
+        "subscriptionTier": { "type": "string", "enum": ["FREE", "PLUS", "VIP"] },
+        "subscriptionActive": { "type": "boolean" },
+        "creatorEarningsUsd": { "type": "number" },
+        "rewardPoints": { "type": "integer" },
+        "accountSuspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "displayName", "email", "role", "subscriptionTier",
+        "subscriptionActive", "creatorEarningsUsd", "rewardPoints",
+        "accountSuspended", "createdAt", "updatedAt"
+      ]
+    },
+    "FavoriteItem": {
+      "title": "FavoriteItem",
+      "description": "User's saved favorite movie or series.",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string" },
+        "title": { "type": "string" },
+        "posterKey": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["MOVIE", "SERIES", "WEB_SERIES"] },
+        "rating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaId", "title", "posterKey", "mediaType", "rating", "createdAt", "updatedAt"]
+    },
+    "WatchHistoryItem": {
+      "title": "WatchHistoryItem",
+      "description": "Playback progress and recently watched item for a user.",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string" },
+        "title": { "type": "string" },
+        "posterKey": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["MOVIE", "SERIES", "WEB_SERIES", "LIVE"] },
+        "positionMs": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "episodeId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaId", "title", "posterKey", "mediaType", "positionMs", "durationMs", "createdAt", "updatedAt"]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "Authorized offline download metadata synced for the user.",
+      "type": "object",
+      "properties": {
+        "mediaId": { "type": "string" },
+        "title": { "type": "string" },
+        "qualityLabel": { "type": "string", "enum": ["144p", "240p", "360p", "480p", "720p", "1080p", "Auto"] },
+        "streamUrl": { "type": "string" },
+        "posterKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mediaId", "title", "qualityLabel", "streamUrl", "posterKey", "createdAt", "updatedAt"]
+    },
+    "MonetizationConfig": {
+      "title": "MonetizationConfig",
+      "description": "Global AdMob and subscription pricing controls managed by administrators.",
+      "type": "object",
+      "properties": {
+        "bannerAdsEnabled": { "type": "boolean" },
+        "interstitialAdsEnabled": { "type": "boolean" },
+        "rewardedAdsEnabled": { "type": "boolean" },
+        "bannerAdUnitId": { "type": "string" },
+        "interstitialAdUnitId": { "type": "string" },
+        "rewardedAdUnitId": { "type": "string" },
+        "interstitialFrequencyViews": { "type": "integer" },
+        "plusMonthlyPriceUsd": { "type": "number" },
+        "vipMonthlyPriceUsd": { "type": "number" },
+        "creatorRevenueSharePct": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bannerAdsEnabled", "interstitialAdsEnabled", "rewardedAdsEnabled",
+        "bannerAdUnitId", "interstitialAdUnitId", "rewardedAdUnitId",
+        "interstitialFrequencyViews", "plusMonthlyPriceUsd", "vipMonthlyPriceUsd",
+        "creatorRevenueSharePct", "updatedAt"
+      ]
+    },
+    "CreatorEarning": {
+      "title": "CreatorEarning",
+      "description": "Creator and platform revenue ledger entry.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "mediaTitle": { "type": "string" },
+        "adRevenueUsd": { "type": "number" },
+        "subscriptionShareUsd": { "type": "number" },
+        "impressions": { "type": "integer" },
+        "watchHours": { "type": "number" },
+        "payoutStatus": { "type": "string", "enum": ["PENDING", "PROCESSING", "PAID"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "creatorId", "creatorName", "mediaId", "mediaTitle",
+        "adRevenueUsd", "subscriptionShareUsd", "impressions",
+        "watchHours", "payoutStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted administrator lookup entry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "assignedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "assignedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/catalog/{mediaId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Movies, TV shows, and web series catalog."
+    },
+    "/catalog/{mediaId}/episodes/{episodeId}": {
+      "schema": { "$ref": "#/entities/Episode" },
+      "description": "Episodes for TV shows and web series."
+    },
+    "/live_channels/{channelId}": {
+      "schema": { "$ref": "#/entities/LiveChannel" },
+      "description": "Live television broadcast channels."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile, role, and subscription state."
+    },
+    "/users/{userId}/favorites/{mediaId}": {
+      "schema": { "$ref": "#/entities/FavoriteItem" },
+      "description": "User-owned favorites list."
+    },
+    "/users/{userId}/watch_history/{mediaId}": {
+      "schema": { "$ref": "#/entities/WatchHistoryItem" },
+      "description": "User-owned playback resume positions and watch history."
+    },
+    "/users/{userId}/download_records/{mediaId}": {
+      "schema": { "$ref": "#/entities/DownloadRecord" },
+      "description": "User-owned authorized offline download metadata."
+    },
+    "/monetization_config/{configId}": {
+      "schema": { "$ref": "#/entities/MonetizationConfig" },
+      "description": "Global AdMob and subscription settings."
+    },
+    "/creator_earnings/{entryId}": {
+      "schema": { "$ref": "#/entities/CreatorEarning" },
+      "description": "Creator monetization analytics and payout entries."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted admin role registry."
+    }
+  }
+}
